@@ -107,7 +107,7 @@ export function BenchmarkDrawer({ open, onClose, data }: BenchmarkDrawerProps) {
                             isOurs ? "text-at-emerald font-semibold" : ""
                           }`}
                         >
-                          {row.visual_qa_pass_pct.toFixed(1)}%
+                          {row.visual_qa_pass_pct === null ? "\u2014" : `${row.visual_qa_pass_pct.toFixed(1)}%`}
                         </td>
                         <td className="py-2.5 px-3 text-right text-at-cyan">
                           {row.median_scale_err_in}
@@ -147,7 +147,7 @@ export function BenchmarkDrawer({ open, onClose, data }: BenchmarkDrawerProps) {
                   <div className="flex items-center justify-between text-[11px] font-mono tabular-nums-strict text-at-muted">
                     <span>4–5 Item Bundle Pass</span>
                     <span className={idx === 1 ? "text-at-emerald" : "text-at-notice"}>
-                      {ab.coupled_bundle_pass_pct}%
+                      {ab.coupled_bundle_pass_pct === null ? "\u2014" : `${ab.coupled_bundle_pass_pct}%`}
                     </span>
                   </div>
                 </div>

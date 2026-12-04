@@ -23,6 +23,7 @@ import {
   MOCK_BENCHMARK_DATA,
   MOCK_CHAIR_ALTERNATIVES,
 } from "./mockData";
+import { adaptBenchmark } from "./benchmarkAdapter";
 
 export const API_BASE_URL =
   process.env.NEXT_PUBLIC_API_BASE_URL || "http://localhost:8000";
@@ -883,7 +884,8 @@ export async function fetchBenchmarkData(useMock: boolean): Promise<BenchmarkDat
     if (Array.isArray(raw.comparison_rows) && Array.isArray(raw.room_samples)) {
       return raw as BenchmarkData;
     }
-    return MOCK_BENCHMARK_DATA;
+    // The backend serves the raw eval results; map them instead of showing made-up sample numbers.
+    return adaptBenchmark(raw, API_BASE_URL) ?? MOCK_BENCHMARK_DATA;
   } catch {
     return MOCK_BENCHMARK_DATA;
   }

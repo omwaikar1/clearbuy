@@ -230,15 +230,15 @@ export interface BenchmarkMethodRow {
   real_buyable_sku_pct: number;
   physical_fit_pass_pct: number;
   budget_compliance_pct: number;
-  visual_qa_pass_pct: number;
+  visual_qa_pass_pct: number | null;
   median_scale_err_in: string;
 }
 
 export interface AblationRow {
   model_config: string;
   multi_anchor_err_in: string;
-  coupled_bundle_pass_pct: number;
-  avg_latency_s: number;
+  coupled_bundle_pass_pct: number | null;
+  avg_latency_s: number | null;
 }
 
 export interface BenchmarkRoomSample {

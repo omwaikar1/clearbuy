@@ -20,7 +20,7 @@
 
 - **Layer 1:** `gemini-4-neon` finds two-tier reference anchors (outlets, doors, etc.), then applies a weighted cross-anchor skew check (flags `>15%` foreshortening) and a 3D depth-ratio plane correction (`Z_zone / Z_anchor`).
 - **Layer 2:** `Depth-Anything-V2-Metric-Indoor-Small-hf` with rotation-invariant EXIF pinhole geometry.
-- **Measured accuracy:** `5.34"` MAE on unseen NYU Kinect rooms; `0.1"` on clean wall-outlet nooks.
+- **Measured accuracy** (`eval/results.json`, 14 rooms: 12 NYU Kinect + 2 apartment, `xhigh` thinking): `5.77"` mean absolute error (`4.59"` on the 12 NYU rooms, `5.35"` median); the cleanest outlet-anchored rooms land within `0.2–0.3"`. At `low` thinking, which is the server default (`CLEARBUY_SCALE_THINKING_LEVEL`), the same benchmark gives `7.15"`.
 
 ### Spatial guardrail (`.agents/hooks.json`, `.agents/verify_bundle.py`)
 
@@ -38,7 +38,7 @@ Runs inside Google's `antigravity-preview-09-2026` Managed Agents sandbox and in
 
 - Live Shopify **Shop MCP** (`2026-07-28`) and **UCP** (`2026-08-25`): `search_catalog`, `get_product` variants, per-merchant `create_checkout` / `update_checkout`.
 - **Exact-SKU render** with `gemini-nano-banana-2.1`, then a 4-rubric visual QA ("pixel lie-detector") by `gemini-decision-1` with one auto-repair attempt.
-- **Benchmark:** 14-room NYU Depth V2 Kinect set with a Gemini 4 ablation (`eval/`).
+- **Benchmark:** 14 rooms (12 NYU Depth V2 Kinect + 2 apartment) with a thinking-level ablation (`eval/`). ClearBuy's guardrail passes fit on 78.6% of rooms and budget on 100%, versus 21.4% and 78.6% for an ungated Shopify agent.
 
 ---
 
