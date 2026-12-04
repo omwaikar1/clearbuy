@@ -95,8 +95,12 @@ def get_shop_mcp_bearer_token() -> str | None:
 @lru_cache(maxsize=4)
 def _build_client(api_key: str | None, api_version: str | None, vertex: bool) -> genai.Client:
     kwargs: dict = {}
+    # Never let one Gemini call wait forever; the SDK takes milliseconds here.
+    timeout_ms = int(float(os.getenv("CLEARBUY_GEMINI_TIMEOUT_S", "120")) * 1000)
+    http_options: dict = {"timeout": timeout_ms}
     if api_version:
-        kwargs["http_options"] = {"api_version": api_version}
+        http_options["api_version"] = api_version
+    kwargs["http_options"] = http_options
     if vertex and not api_key:
         kwargs["vertexai"] = True
         kwargs["project"] = os.getenv("GOOGLE_CLOUD_PROJECT")

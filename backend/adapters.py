@@ -13,6 +13,7 @@ import asyncio
 import base64
 import importlib
 import json
+import logging
 import math
 import re
 import subprocess
@@ -75,6 +76,8 @@ KNOWN_ANCHOR_INCHES: dict[str, tuple[str, float, str]] = {
     "baseboard": ('Standard Baseboard · 4.0" H', 4.0, "height"),
     "desk": ('Standard Desk · 29.5" H', 29.5, "height"),
 }
+
+logger = logging.getLogger(__name__)
 
 
 def extract_requested_categories(prompt: str, scope: SpaceScope = "auto") -> list[str]:
@@ -265,6 +268,7 @@ async def run_scale_calibration(
             except ModuleNotFoundError:
                 continue
             except Exception:
+                logger.warning("scale_engine calibration failed; using fallback path", exc_info=True)
                 break
 
     img = Image.open(BytesIO(image_bytes))
@@ -328,7 +332,7 @@ Rules:
                 t0=t0,
             )
         except Exception:
-            pass
+            logger.warning("Neon vision calibration failed; using fixture fallback", exc_info=True)
 
     # 3. Deterministic fallback when offline / unit-testing before key is entered
     elapsed_ms = int((time.perf_counter() - t0) * 1000)

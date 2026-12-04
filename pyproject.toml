@@ -12,8 +12,9 @@ description = "ClearBuy — Verified Spatial Commerce Compiler"
 readme = "README.md"
 requires-python = ">=3.11"
 dependencies = [
-    "google-genai>=3.2.0",
-    "fastapi>=0.115.0",
+    "google-genai==3.6.1",
+    "fastapi==0.165.0",
+    "opentelemetry-api==1.45.2",
     "uvicorn[standard]>=0.32.0",
     "python-multipart>=0.0.12",
     "httpx>=0.27.2",

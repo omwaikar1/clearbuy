@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import asyncio
 import base64
+import logging
 from io import BytesIO
 from typing import Any
 
@@ -31,6 +32,8 @@ from backend.schemas import (
     ShopifySKU,
     SpatialZone,
 )
+
+logger = logging.getLogger(__name__)
 
 
 async def fetch_sku_reference_images(
@@ -166,7 +169,7 @@ def _invoke_nano_banana_sync(
                 out_bytes = base64.b64decode(pdata) if isinstance(pdata, str) else bytes(pdata)
                 return out_bytes, getattr(part, "mime_type", "image/jpeg"), inter_id
     except Exception:
-        pass
+        logger.warning("Interactions API render failed; trying generate_content", exc_info=True)
 
     # Fallback: `client.models.generate_content` multimodal image output
     from google.genai import types
@@ -197,11 +200,19 @@ def _offline_blueprint_composite(
     room_image_bytes: bytes,
     sku_images: list[tuple[str, bytes, str]],
     zones: list[SpatialZone],
+    failure_note: str | None = None,
 ) -> tuple[bytes, str]:
-    """Deterministic local composite used ONLY in offline unit tests before API key entry."""
+    """Deterministic local composite: offline unit tests, or a visible stand-in when a render fails.
+
+    When `failure_note` is given, a banner is drawn across the top so the collage is never
+    mistaken for a finished render.
+    """
     base = Image.open(BytesIO(room_image_bytes)).convert("RGB")
     w, h = base.size
     draw = ImageDraw.Draw(base)
+    if failure_note:
+        draw.rectangle([0, 0, w, 36], fill=(180, 60, 40))
+        draw.text((12, 12), f"{failure_note} - preview only, not a real render", fill=(255, 255, 255))
     z = zones[0] if zones else None
     if z:
         x1 = int((z.bbox.x_min / 1000.0) * w)
@@ -314,8 +325,11 @@ async def render_initial_bundle(
             None,
         )
         return out_bytes, out_mime, inter_id, refs
-    except Exception:
-        out_bytes, out_mime = _offline_blueprint_composite(room_image_bytes, refs, zones)
+    except Exception as exc:
+        logger.exception("Image render failed; returning marked preview instead")
+        out_bytes, out_mime = _offline_blueprint_composite(
+            room_image_bytes, refs, zones, failure_note=f"Render failed ({type(exc).__name__})"
+        )
         return out_bytes, out_mime, None, refs
 
 

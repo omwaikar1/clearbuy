@@ -14,7 +14,9 @@ from __future__ import annotations
 
 import asyncio
 import base64
+import hmac
 import json
+import logging
 import os
 import re
 import time
@@ -22,7 +24,7 @@ import uuid
 from io import BytesIO
 from typing import Any, AsyncIterator
 
-from fastapi import FastAPI, File, Form, HTTPException, Query, UploadFile
+from fastapi import FastAPI, File, Form, Header, HTTPException, Query, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
@@ -78,6 +80,8 @@ from backend.session_store import SpatialSession, get_session, put_session
 from backend.shop_mcp import ShopMCPClient, extract_dimensions_via_hydrogen
 from backend.thread_router import handle_thread_utterance
 from backend.visual_qa import audit_rendered_room, screen_catalog_candidates
+
+logger = logging.getLogger(__name__)
 
 app = FastAPI(
     title="ClearBuy — Verified Spatial Commerce Compiler API",
@@ -487,10 +491,43 @@ async def _stream_session_events(session: SpatialSession) -> AsyncIterator[str]:
             session.subscribers.remove(q)
 
 
+def _live_gemini_probe() -> dict[str, Any]:
+    """One tiny real Gemini call, so a rejected key or exhausted quota is visible."""
+    from backend import config as _cfg
+
+    t0 = time.perf_counter()
+    try:
+        _cfg.get_genai_client().models.generate_content(
+            model=_cfg.get_model_neon(), contents="Reply with the word ok."
+        )
+        return {"ok": True, "ms": int((time.perf_counter() - t0) * 1000)}
+    except Exception as exc:
+        # Full detail goes to the server log only; the response carries just the type and HTTP code.
+        logger.warning("Gemini live probe failed", exc_info=True)
+        code = getattr(exc, "code", None)
+        return {"ok": False, "error": f"{type(exc).__name__}" + (f" (HTTP {code})" if code else "")}
+
+
 @app.get("/api/health")
-async def health_check() -> dict[str, Any]:
+async def health_check(
+    deep: bool = Query(False, description="Also make one real Gemini call (needs X-Health-Token)"),
+    x_health_token: str | None = Header(None),
+) -> dict[str, Any]:
+    probe: dict[str, Any] | None = None
+    if deep:
+        # The deep check spends paid quota, so it is off unless HEALTH_DEEP_TOKEN is set and matches.
+        expected = os.getenv("HEALTH_DEEP_TOKEN", "")
+        if not expected or not hmac.compare_digest(x_health_token or "", expected):
+            raise HTTPException(status_code=403, detail="Deep health check requires a valid X-Health-Token.")
+        from backend import config as _cfg
+
+        if _cfg.has_live_gemini_credentials():
+            probe = await asyncio.wait_for(asyncio.to_thread(_live_gemini_probe), timeout=60)
+        else:
+            probe = {"ok": False, "error": "GEMINI_API_KEY is not set"}
     return {
-        "status": "ok",
+        **({"gemini_live_check": probe} if probe is not None else {}),
+        "status": "degraded" if probe is not None and not probe["ok"] else "ok",
         "service": "clearbuy-spatial-compiler",
         "gemini_credentials_ready": has_live_gemini_credentials(),
         "models": {
